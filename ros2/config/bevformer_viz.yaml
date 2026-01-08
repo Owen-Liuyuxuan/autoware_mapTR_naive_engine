@@ -1,0 +1,50 @@
+# BEVFormer Visualization Node Configuration
+
+bevformer_visualization_node:
+  ros__parameters:
+    # Model checkpoint path (REQUIRED)
+    model_checkpoint_path: "/path/to/checkpoint.pth"
+    
+    # Camera configuration directory containing Autoware sensor configs (REQUIRED)
+    camera_config_dir: "/path/to/autoware/individual_params/config/1/aip_xx1_gen2"
+    
+    # List of active camera names
+    # These should match the camera names in the ROSBag and sensor config
+    camera_names: 
+      - "camera0"
+      - "camera2"
+      - "camera3"
+      - "camera4"
+      - "camera5"
+      - "camera6"
+      - "camera9"
+      - "camera10"
+    
+    # Target inference rate in Hz
+    # Actual rate depends on model performance
+    inference_rate: 10.0
+    
+    # Marker lifetime in seconds
+    # Set to 0.2 for 10Hz updates, 0.0 for persistent markers
+    marker_lifetime: 0.2
+    
+    # Confidence threshold for filtering predictions
+    # Range: 0.0 (show all) to 1.0 (only high confidence)
+    confidence_threshold: 0.3
+    
+    # BEV range in meters
+    # Should match the model training configuration
+    bev_range: 80.0
+    
+    # Enable CUDA acceleration
+    # Set to false to use CPU (slower)
+    enable_cuda: true
+    
+    # Frame ID for marker visualization
+    # Usually 'base_link' or 'map'
+    frame_id: "base_link"
+    
+    # Show text labels on markers
+    # Can be resource-intensive, disable for better performance
+    show_labels: false
+

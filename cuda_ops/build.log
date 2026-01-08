@@ -1,0 +1,53 @@
+=========================================
+Building BEVFormer CUDA Extensions
+=========================================
+CUDA compiler: /usr/local/cuda/bin/nvcc
+CUDA version: Cuda compilation tools, release 12.4, V12.4.131
+
+Building extensions...
+running build_ext
+/home/ukenryu/.local/lib/python3.10/site-packages/torch/utils/cpp_extension.py:424: UserWarning: There are no /usr/lib/ccache/g++ version bounds defined for CUDA version 12.4
+  warnings.warn(f'There are no {compiler_name} version bounds defined for CUDA version {cuda_str_version}')
+INFO: Disabling color, you really want to install colorlog.
+Disabling color, you really want to install colorlog.
+Emitting ninja build file /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/build.ninja...
+Compiling objects...
+Allowing ninja to set a default number of workers... (overridable by setting the environment variable MAX_JOBS=N)
+[1/2] /usr/lib/ccache/g++ -MMD -MF /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/deformable_sampling_bindings.o.d -Wno-unused-result -Wsign-compare -DNDEBUG -g -fwrapv -O2 -Wall -g -fstack-protector-strong -Wformat -Werror=format-security -g -fwrapv -O2 -fPIC -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/torch/csrc/api/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/TH -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/THC -I/usr/local/cuda/include -I/usr/include/python3.10 -c -c /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/deformable_sampling_bindings.cpp -o /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/deformable_sampling_bindings.o -O3 -std=c++17 -DTORCH_API_INCLUDE_EXTENSION_H '-DPYBIND11_COMPILER_TYPE="_gcc"' '-DPYBIND11_STDLIB="_libstdcpp"' '-DPYBIND11_BUILD_ABI="_cxxabi1011"' -DTORCH_EXTENSION_NAME=deformable_sampling_cuda -D_GLIBCXX_USE_CXX11_ABI=0
+[2/2] /usr/local/cuda/bin/nvcc --generate-dependencies-with-compile --dependency-output /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/deformable_sampling.o.d -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/torch/csrc/api/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/TH -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/THC -I/usr/local/cuda/include -I/usr/include/python3.10 -c -c /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/deformable_sampling.cu -o /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/deformable_sampling.o -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ --expt-relaxed-constexpr --compiler-options ''"'"'-fPIC'"'"'' -O3 --use_fast_math -std=c++17 -arch=sm_89 --expt-relaxed-constexpr -lineinfo --ptxas-options=-v -DTORCH_API_INCLUDE_EXTENSION_H '-DPYBIND11_COMPILER_TYPE="_gcc"' '-DPYBIND11_STDLIB="_libstdcpp"' '-DPYBIND11_BUILD_ABI="_cxxabi1011"' -DTORCH_EXTENSION_NAME=deformable_sampling_cuda -D_GLIBCXX_USE_CXX11_ABI=0 -ccbin /usr/lib/ccache/gcc
+/home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/deformable_sampling.cu(114): warning #177-D: variable "tid" was declared but never referenced
+      const int tid = blockIdx.x * blockDim.x + threadIdx.x;
+                ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+ptxas info    : 3 bytes gmem, 24 bytes cmem[4]
+ptxas info    : Compiling entry function '_Z41fused_deformable_sampling_backward_kernelPKfS0_S0_S0_PKbPfS3_S3_iiiiiiiii' for 'sm_89'
+ptxas info    : Function properties for _Z41fused_deformable_sampling_backward_kernelPKfS0_S0_S0_PKbPfS3_S3_iiiiiiiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 452 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z40fused_deformable_sampling_texture_kernelyPKfS0_Pfiiiiiiiii' for 'sm_89'
+ptxas info    : Function properties for _Z40fused_deformable_sampling_texture_kernelyPKfS0_Pfiiiiiiiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 39 registers, 420 bytes cmem[0]
+ptxas info    : Compiling entry function '_Z32fused_deformable_sampling_kernelPKfS0_S0_PKbPfiiiiiiiii' for 'sm_89'
+ptxas info    : Function properties for _Z32fused_deformable_sampling_kernelPKfS0_S0_PKbPfiiiiiiiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 428 bytes cmem[0]
+Emitting ninja build file /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/build.ninja...
+Compiling objects...
+Allowing ninja to set a default number of workers... (overridable by setting the environment variable MAX_JOBS=N)
+[1/2] /usr/lib/ccache/g++ -MMD -MF /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/pillar_projection_bindings.o.d -Wno-unused-result -Wsign-compare -DNDEBUG -g -fwrapv -O2 -Wall -g -fstack-protector-strong -Wformat -Werror=format-security -g -fwrapv -O2 -fPIC -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/torch/csrc/api/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/TH -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/THC -I/usr/local/cuda/include -I/usr/include/python3.10 -c -c /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/pillar_projection_bindings.cpp -o /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/pillar_projection_bindings.o -O3 -std=c++17 -DTORCH_API_INCLUDE_EXTENSION_H '-DPYBIND11_COMPILER_TYPE="_gcc"' '-DPYBIND11_STDLIB="_libstdcpp"' '-DPYBIND11_BUILD_ABI="_cxxabi1011"' -DTORCH_EXTENSION_NAME=pillar_projection_cuda -D_GLIBCXX_USE_CXX11_ABI=0
+[2/2] /usr/local/cuda/bin/nvcc --generate-dependencies-with-compile --dependency-output /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/pillar_projection.o.d -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/torch/csrc/api/include -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/TH -I/home/ukenryu/.local/lib/python3.10/site-packages/torch/include/THC -I/usr/local/cuda/include -I/usr/include/python3.10 -c -c /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/pillar_projection.cu -o /home/ukenryu/map_test/lanelet2_python_api_for_autoware/bevformer_map/cuda_ops/build/temp.linux-x86_64-cpython-310/pillar_projection.o -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ --expt-relaxed-constexpr --compiler-options ''"'"'-fPIC'"'"'' -O3 --use_fast_math -std=c++17 -arch=sm_89 --expt-relaxed-constexpr -lineinfo --ptxas-options=-v -DTORCH_API_INCLUDE_EXTENSION_H '-DPYBIND11_COMPILER_TYPE="_gcc"' '-DPYBIND11_STDLIB="_libstdcpp"' '-DPYBIND11_BUILD_ABI="_cxxabi1011"' -DTORCH_EXTENSION_NAME=pillar_projection_cuda -D_GLIBCXX_USE_CXX11_ABI=0 -ccbin /usr/lib/ccache/gcc
+ptxas info    : 3 bytes gmem, 24 bytes cmem[4]
+ptxas info    : Compiling entry function '_Z30fused_pillar_projection_kernelPKfS0_S0_S0_PfPbiiiiii' for 'sm_89'
+ptxas info    : Function properties for _Z30fused_pillar_projection_kernelPKfS0_S0_S0_PfPbiiiiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 176 bytes smem, 424 bytes cmem[0]
+
+=========================================
+Build completed successfully!
+=========================================
+
+To test the CUDA kernels, run:
+  python ../tests/test_cuda_correctness.py

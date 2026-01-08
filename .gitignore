@@ -1,0 +1,8 @@
+*.pyc
+*.mp4
+*.swp
+outputs
+visualization_output
+*.so
+*/build/*
+
