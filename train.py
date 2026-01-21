@@ -58,12 +58,23 @@ class Trainer:
             matcher_cost_conf=args.matcher_cost_conf,
         )
         
-        # Optimizer
-        self.optimizer = torch.optim.AdamW(
-            self.model.parameters(),
-            lr=args.lr,
-            weight_decay=args.weight_decay,
-        )
+        # Optimizer with separate learning rates for backbone and decoder
+        # Backbone uses lower LR (0.01x by default) to prevent weight drift from pretrained
+        backbone_params = []
+        decoder_params = []
+        for name, param in self.model.named_parameters():
+            if 'image_backbone' in name:
+                backbone_params.append(param)
+            else:
+                decoder_params.append(param)
+        
+        print(f"Backbone params: {len(backbone_params)}, Decoder params: {len(decoder_params)}")
+        print(f"Backbone LR: {args.lr * args.backbone_lr_ratio:.2e}, Decoder LR: {args.lr:.2e}")
+        
+        self.optimizer = torch.optim.AdamW([
+            {'params': backbone_params, 'lr': args.lr * args.backbone_lr_ratio, 'name': 'backbone'},
+            {'params': decoder_params, 'lr': args.lr, 'name': 'decoder'},
+        ], weight_decay=args.weight_decay)
         
         # Learning rate scheduler
         self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
@@ -181,8 +192,9 @@ class Trainer:
                     if key != 'loss':
                         self.writer.add_scalar(f'train/{key}', value.item(), self.global_step)
                 
-                # Log learning rate and gradient norm
-                self.writer.add_scalar('train/lr', self.optimizer.param_groups[0]['lr'], self.global_step)
+                # Log learning rates (backbone and decoder) and gradient norm
+                self.writer.add_scalar('train/lr_backbone', self.optimizer.param_groups[0]['lr'], self.global_step)
+                self.writer.add_scalar('train/lr_decoder', self.optimizer.param_groups[1]['lr'], self.global_step)
                 self.writer.add_scalar('train/grad_norm', grad_norm, self.global_step)
             
             self.global_step += 1
@@ -401,7 +413,9 @@ def main():
                         help='Learning rate')
     parser.add_argument('--lr_min', type=float, default=1e-6,
                         help='Minimum learning rate')
-    parser.add_argument('--weight_decay', type=float, default=1e-5,
+    parser.add_argument('--backbone_lr_ratio', type=float, default=0.001,
+                        help='Backbone LR multiplier (default: 0.01x decoder LR)')
+    parser.add_argument('--weight_decay', type=float, default=1e-6,
                         help='Weight decay')
     parser.add_argument('--grad_clip', type=float, default=1.0,
                         help='Gradient clipping max norm')

@@ -30,20 +30,19 @@ class CameraEmbedding(nn.Module):
         # Initialize with small values
         nn.init.normal_(self.camera_embed.weight, std=0.01)
     
-    def forward(self, camera_idx: int) -> torch.Tensor:
+    def forward(self, camera_indices: torch.Tensor) -> torch.Tensor:
         """
-        Get camera embedding for a specific camera
+        Get camera embeddings for specified camera indices
         
         Args:
-            camera_idx: Camera index
+            camera_indices: [N] tensor of camera indices (can be single int or tensor)
         
         Returns:
-            camera_embedding: [embed_dim]
+            camera_embeddings: [N, embed_dim] or [embed_dim] if single index
         """
-        # Create tensor with correct dtype (long) for embedding lookup
-
-        idx_tensor = torch.tensor(camera_idx, dtype=torch.long, device=self.camera_embed.weight.device)
-        return self.camera_embed(idx_tensor)
+        if isinstance(camera_indices, int):
+            camera_indices = torch.tensor(camera_indices, dtype=torch.long, device=self.camera_embed.weight.device)
+        return self.camera_embed(camera_indices)
 
 
 class Learned2DPositionalEmbedding(nn.Module):
@@ -266,6 +265,7 @@ class DirectCrossAttentionDecoder(nn.Module):
         num_cameras: int = 11,
         feature_map_h: int = 12,  # Feature map height after backbone
         feature_map_w: int = 20,  # Feature map width after backbone
+        camera_dropout_prob: float = 0.00,  # Camera dropout probability during training
     ):
         """
         Args:
@@ -284,6 +284,7 @@ class DirectCrossAttentionDecoder(nn.Module):
             num_cameras: Number of cameras
             feature_map_h: Feature map height after backbone
             feature_map_w: Feature map width after backbone
+            camera_dropout_prob: Probability of dropping each camera during training (default: 0.05)
         """
         super().__init__()
         
@@ -296,6 +297,7 @@ class DirectCrossAttentionDecoder(nn.Module):
         self.num_cameras = num_cameras
         self.feature_map_h = feature_map_h
         self.feature_map_w = feature_map_w
+        self.camera_dropout_prob = camera_dropout_prob
         
         # Learnable map element queries
         self.query_embed = nn.Embedding(num_queries, embed_dim)
@@ -390,69 +392,107 @@ class DirectCrossAttentionDecoder(nn.Module):
             init_embeddings = pos_enc @ proj_weight.T  # [num_queries, embed_dim]
             self.query_embed.weight.copy_(init_embeddings)
     
+    def _apply_camera_dropout(
+        self,
+        cam_features: torch.Tensor,
+        cam_indices: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """
+        Apply camera dropout during training.
+        
+        Randomly drops cameras with probability `camera_dropout_prob`.
+        Dropout is per-batch (same cameras dropped for all samples in batch).
+        Camera embeddings remain tied to original indices.
+        
+        Args:
+            cam_features: [B, N_cam, H*W, C]
+            cam_indices: [N_cam] original camera indices for embeddings
+            
+        Returns:
+            cam_features: [B, N_keep, H*W, C] (N_keep <= N_cam)
+            cam_indices: [N_keep] kept camera indices
+        """
+        if not self.training or self.camera_dropout_prob == 0:
+            return cam_features, cam_indices
+        
+        N_cam = cam_features.shape[1]
+        device = cam_features.device
+        
+        # Generate dropout mask (per-batch, same for all samples)
+        # Each camera has independent probability of being kept
+        keep_mask = torch.rand(N_cam, device=device) > self.camera_dropout_prob
+        
+        # Ensure at least one camera is kept
+        if not keep_mask.any():
+            # Randomly select one camera to keep
+            keep_idx = torch.randint(N_cam, (1,), device=device)
+            keep_mask[keep_idx] = True
+        
+        # Select kept cameras
+        cam_features = cam_features[:, keep_mask]  # [B, N_keep, H*W, C]
+        cam_indices = cam_indices[keep_mask]        # [N_keep]
+        
+        return cam_features, cam_indices
+    
     def _prepare_image_features(
         self,
         image_features: torch.Tensor,
     ) -> torch.Tensor:
         """
-        Add camera and positional embeddings to image features and flatten
+        Add camera and positional embeddings to image features and flatten.
+        Uses vectorized operations for efficient parallel processing.
+        Applies camera dropout during training.
         
         Args:
             image_features: [B, N_cam, C, H, W]
         
         Returns:
-            features_flat: [B, N_cam*H*W, C]
+            features_flat: [B, N_keep*H*W, C] where N_keep <= N_cam after dropout
         """
         B, N_cam, C, H, W = image_features.shape
+        device = image_features.device
         
-        # Get 2D positional embeddings [H, W, C]
-        # If feature map size doesn't match, we need to interpolate or reinitialize
+        # Get 2D positional embeddings [feature_map_h, feature_map_w, C]
+        pos_embed = self.pos_embedding()  # [feature_map_h, feature_map_w, C]
+        
+        # Interpolate if feature map size doesn't match (ONNX-safe, no dynamic module creation)
         if H != self.feature_map_h or W != self.feature_map_w:
-            # Reinitialize positional embedding with actual feature map size
-            self.pos_embedding = Learned2DPositionalEmbedding(
-                height=H,
-                width=W,
-                embed_dim=self.embed_dim
-            ).to(image_features.device)
-            self.feature_map_h = H
-            self.feature_map_w = W
+            # Permute to [1, C, H, W] for interpolation
+            pos_embed = pos_embed.permute(2, 0, 1).unsqueeze(0)  # [1, C, H_orig, W_orig]
+            pos_embed = F.interpolate(pos_embed, size=(H, W), mode='bilinear', align_corners=False)
+            pos_embed = pos_embed.squeeze(0).permute(1, 2, 0)  # [H, W, C]
         
-        pos_embed = self.pos_embedding()  # [H, W, C]
-
+        # Vectorized camera processing (no for-loop)
+        # Permute to [B, N_cam, H, W, C]
+        cam_features = image_features.permute(0, 1, 3, 4, 2)  # [B, N_cam, H, W, C]
         
-        # Process each camera
-        features_list = []
-        for cam_idx in range(N_cam):
-            # Get camera features [B, C, H, W]
-            cam_features = image_features[:, cam_idx]
-            
-            # Get camera embedding [C]
-            cam_embed = self.camera_embedding(cam_idx)  # [C]
-            
-            # Reshape camera features to [B, H, W, C]
-            cam_features = cam_features.permute(0, 2, 3, 1)  # [B, H, W, C]
-            
-            # Add camera embedding (broadcast to all spatial positions)
-            cam_features = cam_features + cam_embed.view(1, 1, 1, C)
-            
-            # Add 2D positional embedding
-            cam_features = cam_features + pos_embed.view(1, H, W, C)
-            
-            # Flatten spatial dimensions [B, H*W, C]
-            cam_features = cam_features.reshape(B, H * W, C)
-            
-            features_list.append(cam_features)
+        # Get all camera embeddings at once
+        cam_indices = torch.arange(N_cam, device=device)
+        cam_embeds = self.camera_embedding(cam_indices)  # [N_cam, C]
         
-        # Concatenate all cameras [B, N_cam*H*W, C]
-        features_flat = torch.cat(features_list, dim=1)
+        # Add camera embeddings (broadcast across batch and spatial dimensions)
+        cam_features = cam_features + cam_embeds.view(1, N_cam, 1, 1, C)
+        
+        # Add positional embedding (broadcast across batch and cameras)
+        cam_features = cam_features + pos_embed.view(1, 1, H, W, C)
+        
+        # Flatten spatial dimensions: [B, N_cam, H, W, C] -> [B, N_cam, H*W, C]
+        cam_features = cam_features.reshape(B, N_cam, H * W, C)
+        
+        # Apply camera dropout during training
+        cam_features, cam_indices = self._apply_camera_dropout(cam_features, cam_indices)
+        
+        # Flatten camera dimension: [B, N_keep, H*W, C] -> [B, N_keep*H*W, C]
+        N_keep = cam_features.shape[1]
+        features_flat = cam_features.reshape(B, N_keep * H * W, C)
         
         return features_flat
     
     def forward(
         self,
         image_features: torch.Tensor,
-        camera_intrinsics: torch.Tensor,
-        camera_extrinsics: torch.Tensor,
+        camera_intrinsics: Optional[torch.Tensor] = None,
+        camera_extrinsics: Optional[torch.Tensor] = None,
         sca_module=None,  # Not used, kept for API compatibility
         bev_mask: Optional[torch.Tensor] = None,
         return_debug: bool = False,

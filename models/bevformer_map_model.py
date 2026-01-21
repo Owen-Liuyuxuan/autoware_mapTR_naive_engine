@@ -2,7 +2,7 @@
 
 import torch
 import torch.nn as nn
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Optional
 
 from .image_backbone import MultiCameraBackbone
 from .direct_cross_attention_decoder import DirectCrossAttentionDecoder
@@ -43,6 +43,7 @@ class BEVFormerMapPredictor(nn.Module):
         num_boundary_points: int = 40,
         num_subtype_classes: int = 16,
         num_turn_classes: int = 3,
+
     ):
         """
         Args:
@@ -98,8 +99,8 @@ class BEVFormerMapPredictor(nn.Module):
     def forward(
         self,
         images: torch.Tensor,
-        camera_intrinsics: torch.Tensor,
-        camera_extrinsics: torch.Tensor,
+        camera_intrinsics: Optional[torch.Tensor] = None,
+        camera_extrinsics: Optional[torch.Tensor] = None,
         debug: bool = False,
     ) -> Dict[str, torch.Tensor]:
         """

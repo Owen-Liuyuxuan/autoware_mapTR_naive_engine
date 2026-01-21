@@ -174,7 +174,7 @@ def main():
     # Load dataset
     print(f"\n1. Loading dataset...")
     dataset = BEVMapDataset(
-        data_json_path=args.data_path,
+        data_path=args.data_path,
         transform=BEVMapTransforms(training=False),
         training=False
     )

@@ -138,6 +138,27 @@ class BEVMapDataset(Dataset):
     def __len__(self) -> int:
         return len(self.frame_index)
     
+    def get_frame_info(self, idx: int) -> Dict[str, Any]:
+        """Get raw frame information for visualization purposes.
+        
+        Returns:
+            Dict with keys:
+                - 'frame': Raw frame dict from trajectory.json
+                - 'metadata': Trajectory metadata
+                - 'base_dir': Base directory for this trajectory
+                - 'camera_names': List of camera names
+        """
+        traj_name, frame_idx = self.frame_index[idx]
+        traj = self.trajectories[traj_name]
+        traj_data = traj['data']
+        
+        return {
+            'frame': traj_data['frames'][frame_idx],
+            'metadata': traj_data['metadata'],
+            'base_dir': traj['base_dir'],
+            'camera_names': traj_data['metadata']['camera_names'],
+        }
+    
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         """Get a training sample"""
         traj_name, frame_idx = self.frame_index[idx]

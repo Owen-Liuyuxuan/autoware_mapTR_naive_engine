@@ -269,7 +269,7 @@ def main():
     # Load dataset
     print(f"\nLoading dataset from {args.data}")
     dataset = BEVMapDataset(
-        data_json_path=args.data,
+        data_path=args.data,
         transform=BEVMapTransforms(training=False, image_size=(360, 640)),
         max_map_elements=model_config.get('num_map_queries', 256),
         training=False,

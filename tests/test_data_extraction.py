@@ -118,7 +118,7 @@ def test_dataset_loading_and_visualization():
         # Load dataset
         print("\n2. Loading dataset...")
         dataset = BEVMapDataset(
-            data_json_path=json_path,
+            data_path=json_path,
             max_map_elements=100,
             bev_range=(-50.0, 50.0),
             training=False,
@@ -184,7 +184,7 @@ def test_dataloader():
         # Create dataset
         print("\n2. Creating dataset...")
         dataset = BEVMapDataset(
-            data_json_path=json_path,
+            data_path=json_path,
             max_map_elements=50,
             training=True,
         )
@@ -254,7 +254,7 @@ def test_coordinate_transformations():
         
         # Load dataset
         dataset = BEVMapDataset(
-            data_json_path=json_path,
+            data_path=json_path,
             max_map_elements=100,
             bev_range=(-50.0, 50.0),
             training=False,

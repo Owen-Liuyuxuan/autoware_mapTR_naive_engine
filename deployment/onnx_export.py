@@ -34,9 +34,9 @@ def export_bevformer_to_onnx(
     if input_shapes is None:
         input_shapes = {
             'batch_size': 1,
-            'num_cameras': 6,
-            'image_height': 640,
-            'image_width': 360,
+            'num_cameras': 11,
+            'image_height': 360,
+            'image_width': 640,
         }
     
     B = input_shapes['batch_size']
@@ -72,19 +72,20 @@ def export_bevformer_to_onnx(
     
     # Create dummy inputs
     dummy_images = torch.randn(B, N_cam, 3, H, W)
-    dummy_intrinsics = torch.randn(B, N_cam, 3, 3)
-    dummy_extrinsics = torch.randn(B, N_cam, 4, 4)
+    # dummy_intrinsics = torch.randn(B, N_cam, 3, 3)
+    # dummy_extrinsics = torch.randn(B, N_cam, 4, 4)
     
     # Input names
-    input_names = ['images', 'camera_intrinsics', 'camera_extrinsics']
+    input_names = ['images'] #, 'camera_intrinsics', 'camera_extrinsics']
     
-    # Output names (based on model outputs)
+    # Output names (must match model forward pass output dict keys exactly)
     output_names = [
         'boundary_points',
-        'boundary_scores',
-        'subtype_logits',
-        'turn_direction_logits',
-        'speed_limit_logits',
+        'confidence_logits',
+        'subtypes_logits',
+        'turn_directions_logits',
+        'speed_limits',
+        'confidence',
     ]
     
     # Dynamic axes (optional - for automotive we use fixed shapes)
@@ -101,7 +102,7 @@ def export_bevformer_to_onnx(
     with torch.no_grad():
         torch.onnx.export(
             model,
-            (dummy_images, dummy_intrinsics, dummy_extrinsics),
+            (dummy_images), #, dummy_intrinsics, dummy_extrinsics),
             output_path,
             input_names=input_names,
             output_names=output_names,
@@ -141,8 +142,8 @@ def export_bevformer_to_onnx(
     print("\nModel Information:")
     print(f"  Input shapes:")
     print(f"    images: {dummy_images.shape}")
-    print(f"    camera_intrinsics: {dummy_intrinsics.shape}")
-    print(f"    camera_extrinsics: {dummy_extrinsics.shape}")
+    #print(f"    camera_intrinsics: {dummy_intrinsics.shape}")
+    #print(f"    camera_extrinsics: {dummy_extrinsics.shape}")
     print(f"  Opset version: {opset_version}")
     
     return output_path
@@ -184,30 +185,30 @@ def test_onnx_inference(
     model.load_state_dict(state_dict, strict=False)
     model.eval()
     
-    # Create test inputs
-    images = torch.randn(1, 6, 3, 360, 640)
-    intrinsics = torch.randn(1, 6, 3, 3)
-    extrinsics = torch.randn(1, 6, 4, 4)
+    # Create test inputs (H=360, W=640)
+    images = torch.randn(1, 11, 3, 360, 640)
+    #intrinsics = torch.randn(1, 6, 3, 3)
+    #extrinsics = torch.randn(1, 6, 4, 4)
     
     # PyTorch inference
     with torch.no_grad():
-        pytorch_outputs = model(images, intrinsics, extrinsics)
+        pytorch_outputs = model(images)
     
     # ONNX inference
     ort_session = ort.InferenceSession(onnx_path)
     
     onnx_inputs = {
         'images': images.numpy(),
-        'camera_intrinsics': intrinsics.numpy(),
-        'camera_extrinsics': extrinsics.numpy(),
+        #'camera_intrinsics': intrinsics.numpy(),
+        #'camera_extrinsics': extrinsics.numpy(),
     }
     
     onnx_outputs = ort_session.run(None, onnx_inputs)
     
     # Compare outputs
     print("\nOutput comparison:")
-    output_names = ['boundary_points', 'boundary_scores', 'subtype_logits',
-                   'turn_direction_logits', 'speed_limit_logits']
+    output_names = ['boundary_points', 'confidence_logits', 'subtypes_logits',
+                   'turn_directions_logits', 'speed_limits', 'confidence']
     
     all_close = True
     for i, name in enumerate(output_names):
@@ -244,12 +245,12 @@ def main():
     
     args = parser.parse_args()
     
-    # Export
+    # Export (H=360, W=640)
     onnx_path = export_bevformer_to_onnx(
         model_checkpoint=args.checkpoint,
         output_path=args.output,
-        input_shapes={'batch_size': args.batch_size, 'num_cameras': 6,
-                     'image_height': 640, 'image_width': 360},
+        input_shapes={'batch_size': args.batch_size, 'num_cameras': 11,
+                     'image_height': 360, 'image_width': 640},
         opset_version=args.opset,
         simplify=args.simplify,
     )

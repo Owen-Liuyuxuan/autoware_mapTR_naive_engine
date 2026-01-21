@@ -29,7 +29,7 @@ class TestBEVMapDataset(unittest.TestCase):
     def test_dataset_loading(self):
         """Test that dataset can be loaded"""
         dataset = BEVMapDataset(
-            data_json_path=self.json_path,
+            data_path=self.json_path,
             max_map_elements=100,
             bev_range=(-50.0, 50.0),
             training=True,
@@ -41,7 +41,7 @@ class TestBEVMapDataset(unittest.TestCase):
     def test_getitem(self):
         """Test __getitem__ returns correct shapes"""
         dataset = BEVMapDataset(
-            data_json_path=self.json_path,
+            data_path=self.json_path,
             max_map_elements=100,
             bev_range=(-50.0, 50.0),
             training=False,
@@ -76,7 +76,7 @@ class TestBEVMapDataset(unittest.TestCase):
     def test_coordinate_transformation(self):
         """Test that map elements are correctly transformed to ego frame"""
         dataset = BEVMapDataset(
-            data_json_path=self.json_path,
+            data_path=self.json_path,
             max_map_elements=100,
             bev_range=(-50.0, 50.0),
             training=False,
@@ -103,7 +103,7 @@ class TestBEVMapDataset(unittest.TestCase):
     def test_collate_fn(self):
         """Test custom collate function"""
         dataset = BEVMapDataset(
-            data_json_path=self.json_path,
+            data_path=self.json_path,
             max_map_elements=50,
             training=False,
         )
@@ -129,7 +129,7 @@ class TestBEVMapDataset(unittest.TestCase):
         transform = BEVMapTransforms(training=True)
         
         dataset = BEVMapDataset(
-            data_json_path=self.json_path,
+            data_path=self.json_path,
             transform=transform,
             training=True,
         )

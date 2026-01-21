@@ -748,7 +748,7 @@ def main():
     )
     
     dataset = BEVMapDataset(
-        data_json_path=args.train_data,
+        data_path=args.train_data,
         transform=transform,
         max_map_elements=args.num_queries,
         training=True,

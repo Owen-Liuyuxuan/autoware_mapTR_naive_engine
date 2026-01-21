@@ -33,6 +33,8 @@ class TensorRTEngine:
     - Fixed input shapes for automotive use case
     - DLA usage on Orin for power efficiency
     - Deterministic execution for safety
+    
+    Compatible with TensorRT 10.x API.
     """
     
     def __init__(
@@ -64,20 +66,27 @@ class TensorRTEngine:
         
         self.context = self.engine.create_execution_context()
         
-        # Get input/output bindings
-        self.bindings = []
-        self.binding_names = []
+        # Get input/output tensors (TensorRT 10.x API)
+        self.tensor_names = []
         self.input_names = []
         self.output_names = []
+        self.tensor_shapes = {}
+        self.tensor_dtypes = {}
         
-        for i in range(self.engine.num_bindings):
-            name = self.engine.get_binding_name(i)
-            self.binding_names.append(name)
+        for i in range(self.engine.num_io_tensors):
+            name = self.engine.get_tensor_name(i)
+            self.tensor_names.append(name)
             
-            if self.engine.binding_is_input(i):
+            # Get tensor mode (INPUT or OUTPUT)
+            mode = self.engine.get_tensor_mode(name)
+            if mode == trt.TensorIOMode.INPUT:
                 self.input_names.append(name)
             else:
                 self.output_names.append(name)
+            
+            # Store shape and dtype for each tensor
+            self.tensor_shapes[name] = self.engine.get_tensor_shape(name)
+            self.tensor_dtypes[name] = self.engine.get_tensor_dtype(name)
         
         print(f"Engine loaded successfully")
         print(f"  Inputs: {self.input_names}")
@@ -86,8 +95,8 @@ class TensorRTEngine:
     def __call__(
         self,
         images: torch.Tensor,
-        camera_intrinsics: torch.Tensor,
-        camera_extrinsics: torch.Tensor,
+        #camera_intrinsics: torch.Tensor,
+       # camera_extrinsics: torch.Tensor,
     ) -> Dict[str, torch.Tensor]:
         """
         Run inference
@@ -100,48 +109,47 @@ class TensorRTEngine:
         Returns:
             Dictionary of predictions
         """
-        return self.infer(images, camera_intrinsics, camera_extrinsics)
+        return self.infer(images) #, camera_intrinsics, camera_extrinsics)
     
     def infer(
         self,
         images: torch.Tensor,
-        camera_intrinsics: torch.Tensor,
-        camera_extrinsics: torch.Tensor,
+        #camera_intrinsics: torch.Tensor,
+        #camera_extrinsics: torch.Tensor,
     ) -> Dict[str, torch.Tensor]:
-        """Run TensorRT inference"""
+        """Run TensorRT inference (TensorRT 10.x API)"""
         
-        # Prepare inputs
+        # Prepare inputs - ensure they are on GPU and contiguous
         inputs = {
-            'images': images.contiguous(),
-            'camera_intrinsics': camera_intrinsics.contiguous(),
-            'camera_extrinsics': camera_extrinsics.contiguous(),
+            'images': images.to(self.device).contiguous(),
+            #'camera_intrinsics': camera_intrinsics.to(self.device).contiguous(),
+            #'camera_extrinsics': camera_extrinsics.to(self.device).contiguous(),
         }
         
         # Allocate outputs
         outputs = {}
         for name in self.output_names:
-            binding_idx = self.engine.get_binding_index(name)
-            shape = self.engine.get_binding_shape(binding_idx)
-            dtype = trt.nptype(self.engine.get_binding_dtype(binding_idx))
+            shape = tuple(self.tensor_shapes[name])
+            dtype = trt.nptype(self.tensor_dtypes[name])
             
             outputs[name] = torch.empty(
-                tuple(shape),
+                shape,
                 dtype=torch.from_numpy(np.array([], dtype=dtype)).dtype,
                 device=self.device
             )
         
-        # Create binding array
-        bindings = []
-        for name in self.binding_names:
+        # Set tensor addresses (TensorRT 10.x API)
+        for name in self.tensor_names:
             if name in inputs:
-                bindings.append(inputs[name].data_ptr())
+                self.context.set_tensor_address(name, inputs[name].data_ptr())
             elif name in outputs:
-                bindings.append(outputs[name].data_ptr())
+                self.context.set_tensor_address(name, outputs[name].data_ptr())
             else:
-                raise ValueError(f"Unknown binding: {name}")
+                raise ValueError(f"Unknown tensor: {name}")
         
-        # Execute
-        success = self.context.execute_v2(bindings)
+        # Execute using execute_async_v3 (TensorRT 10.x preferred method)
+        # Use default CUDA stream (0)
+        success = self.context.execute_async_v3(0)
         
         if not success:
             raise RuntimeError("TensorRT inference failed")
@@ -152,23 +160,22 @@ class TensorRTEngine:
         return outputs
     
     def warmup(self, num_iterations: int = 10):
-        """Warmup the engine"""
+        """Warmup the engine (TensorRT 10.x API)"""
         print(f"Warming up engine ({num_iterations} iterations)...")
         
-        # Create dummy inputs
-        for binding_idx in range(self.engine.num_bindings):
-            if self.engine.binding_is_input(binding_idx):
-                name = self.engine.get_binding_name(binding_idx)
-                shape = self.engine.get_binding_shape(binding_idx)
-                
-                if name == 'images':
-                    dummy = torch.randn(*shape, device=self.device)
-                else:
-                    dummy = torch.randn(*shape, device=self.device)
-                
-                # Run warmup
-                for _ in range(num_iterations):
-                    _ = self.infer(dummy, dummy, dummy)  # Simplified
+        # Create dummy inputs based on tensor shapes
+        dummy_inputs = {}
+        for name in self.input_names:
+            shape = tuple(self.tensor_shapes[name])
+            dummy_inputs[name] = torch.randn(*shape, device=self.device)
+        
+        # Run warmup iterations (H=360, W=640)
+        for _ in range(num_iterations):
+            _ = self.infer(
+                dummy_inputs.get('images', torch.randn(1, 11, 3, 360, 640, device=self.device)),
+                #dummy_inputs.get('camera_intrinsics', torch.randn(1, 11, 3, 3, device=self.device)),
+                #dummy_inputs.get('camera_extrinsics', torch.randn(1, 11, 4, 4, device=self.device)),
+            )
         
         print("Warmup complete")
 
@@ -245,10 +252,10 @@ def build_bevformer_engine(
             # TODO: Add INT8 calibrator
             print("Enabled INT8 precision")
     
-    # Deterministic execution for safety
+    # Deterministic execution for safety (OBEY_PRECISION_CONSTRAINTS replaces STRICT_TYPES in TensorRT 10.x)
     if strict_types:
-        config.set_flag(trt.BuilderFlag.STRICT_TYPES)
-        print("Enabled strict types (deterministic execution)")
+        config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
+        print("Enabled precision constraints (deterministic execution)")
     
     # DLA configuration (Orin only)
     if use_dla:
@@ -262,11 +269,11 @@ def build_bevformer_engine(
     
     # Optimization profile (fixed shapes for automotive)
     if input_shapes is None:
-        # Default shapes for automotive use case
+        # Default shapes for automotive use case (11 cameras, H=360 x W=640 images)
         input_shapes = {
-            'images': (max_batch_size, 6, 3, 360, 640),
-            'camera_intrinsics': (max_batch_size, 6, 3, 3),
-            'camera_extrinsics': (max_batch_size, 6, 4, 4),
+            'images': (max_batch_size, 11, 3, 360, 640),
+            #'camera_intrinsics': (max_batch_size, 11, 3, 3),
+            #'camera_extrinsics': (max_batch_size, 11, 4, 4),
         }
     
     profile = builder.create_optimization_profile()
@@ -340,7 +347,7 @@ def main():
     print("\nUsage:")
     print(f"  from deployment import TensorRTEngine")
     print(f"  engine = TensorRTEngine('{engine_path}')")
-    print(f"  output = engine(images, intrinsics, extrinsics)")
+    print(f"  output = engine(images)") #, intrinsics, extrinsics)")
 
 
 if __name__ == '__main__':

@@ -6,3 +6,9 @@ visualization_output
 *.so
 */build/*
 
+*.trt
+*.onnx
+model_metadata.json
+docs/
+
+indexed_visualization_output/

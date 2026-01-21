@@ -86,7 +86,7 @@ def evaluate(args):
     print("Loading dataset...")
     transform = BEVMapTransforms(training=False, image_size=(360, 640))
     dataset = BEVMapDataset(
-        data_json_path=args.data_json,
+        data_path=args.data_json,
         transform=transform,
         training=False,
     )

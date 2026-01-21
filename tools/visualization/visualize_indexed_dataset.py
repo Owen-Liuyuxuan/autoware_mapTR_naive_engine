@@ -80,7 +80,7 @@ class IndexedDatasetVisualizer:
         # Create dataset
         print(f"Loading indexed dataset (training_mode={training_mode})...")
         self.dataset = BEVMapDataset(
-            data_json_path=data_json_path,
+            data_path=data_json_path,
             transform=self.transform,
             training=training_mode,
         )
@@ -192,14 +192,28 @@ class IndexedDatasetVisualizer:
                 subtype = subtypes[idx].item()
                 
                 # Project to camera
+                left = points_3d[:20]
+                right = points_3d[20:]       # [20, 3]
+
                 points_2d, valid_mask = self._project_to_camera(
-                    points_3d, K, T_cam_to_ego, W_img, H_img
+                    left, K, T_cam_to_ego, W_img, H_img
                 )
-                
+                is_projected = valid_mask.sum() > 2
                 if valid_mask.sum() > 2:
                     color, _ = self.SUBTYPE_COLORS.get(subtype, ('#00FF00', 'unknown'))
                     ax.plot(points_2d[valid_mask, 0], points_2d[valid_mask, 1],
                            color=color, linewidth=2, alpha=0.8)
+
+                points_2d, valid_mask = self._project_to_camera(
+                    right, K, T_cam_to_ego, W_img, H_img
+                )
+                is_projected = is_projected and valid_mask.sum() > 2
+                if valid_mask.sum() > 2:
+                    color, _ = self.SUBTYPE_COLORS.get(subtype, ('#00FF00', 'unknown'))
+                    ax.plot(points_2d[valid_mask, 0], points_2d[valid_mask, 1],
+                           color=color, linewidth=2, alpha=0.8)
+                
+                if is_projected:
                     num_projected += 1
             
             # Add camera label
